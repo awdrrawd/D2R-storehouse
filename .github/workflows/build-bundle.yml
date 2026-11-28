@@ -106,7 +106,7 @@ jobs:
           ls -la _site
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0   # v4 起內部的 upload-artifact 已釘 SHA（v3 內部用 @v4 浮動標籤，會被「必須釘 SHA」規則擋下）
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v4.0.0   # v4 起內部的 upload-artifact 已釘 SHA（v3 內部用 @v4 浮動標籤，會被「必須釘 SHA」規則擋下）
         with:
           path: _site
 
