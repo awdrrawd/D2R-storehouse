@@ -1,114 +1,181 @@
-# D2R 繁體中文翻譯字典（通用資料層）
+# D2R-storehouse
+**暗黑破壞神 2 重製版（Diablo II: Resurrected）繁體中文翻譯資源庫**
 
-與平台無關的 *Diablo II: Resurrected* 繁體中文字典，純 JSON，授權為 [MIT](LICENSE)，**歡迎其他網站與專案直接使用**。
+本倉庫分為兩個部分：**通用翻譯資料**與**平台專用腳本**。
+資料層與腳本層分離，方便未來將同一份字典套用到其他平台。
 
----
-
-## 檔案與用途
-
-### 原始字典（保留）
-
-| 檔案 | 格式 | 說明 |
-|------|------|------|
-| `item/items.js` | `window.D2R_ITEMS = { "English": "中文" }` | 原始道具字典（符文、符文之語、套裝、獨特裝備、技能名稱） |
-| `affixes/affixes.js` | `window.D2R_AFFIXES = [ [英文 regex, 中文模板], … ]` | 原始屬性詞綴字典，英文為正則、`$1 $2…` 對應捕獲群組 |
-
-這兩份是原始字典，**予以保留**，之後擴充或給其他專案使用都以它們為起點。**它們不參與打包，也不會自動與下方的 JSON 同步**。
-
-### TR 特化版（腳本與 bundle 實際使用）
-
-| 檔案 | 格式 | 說明 |
-|------|------|------|
-| `item/categories/*.json` | `{ "English": "中文" }` | 道具字典的 Traderie 版，**依類別分檔**（人工維護），目前有 `runes`、`runewords`、`uniques`、`sets`、`bases`、`charms`、`special`、`skills`、`gems`、`misc`、`Jewel` |
-| `item/items.json` | `{ "English": "中文" }` | ⚙️ **自動產生**：CI 自動掃描 `item/categories/` 底下**所有** `.json`（含子資料夾）合併而成，請勿手動編輯；新增分類只要新增檔案，不需登記 |
-| `Platform/tr_affixes.json` | `{ "模板": "模板" }` | 詞綴字典的 Traderie 版：正則改寫成 `{{value}}` 等占位符，見下方 |
-| `Platform/tr_ui.json` | `{ "English": "中文" }` | Traderie 網站的介面文字 |
-| `Platform/tr_changelog.json` | 物件 | 腳本內顯示的更新歷程 |
-| `platforms.json` | 物件 | 打包設定：來源、顯示格式、各平台的 UI 來源與輸出位置 |
-
-> ⚠️ 上述 JSON 的路徑已被腳本直接引用，**請勿搬動或改名**。
+> ⚠️ **目前翻譯腳本支援 [Traderie](https://traderie.com/diablo2resurrected) 平台。**
 
 ---
 
-## 資料約定
-
-1. **字典資料保持乾淨**：譯文只放中文，不含「(English)」。要不要顯示英文由使用端決定（見「顯示格式」）。
-2. **比對不分大小寫**（以英文為鍵）。
-3. **英文比對應以單字邊界為準**，並**由長到短**比對，避免 `Sword` 先吃掉 `Long Sword` 的一部分。
-4. 少數 UI 鍵刻意帶前後空白，用來比對被網站拆成兩段的句子片段（例如 `"Request to Start A Chat with "`），請勿 trim。
-5. 譯文為空白的鍵（例如 `Diablo II: Resurrected`）代表「刻意抹掉這段文字」。
-
-### 詞綴占位符
-
-`tr_affixes.json` 是原始 `affixes.js` 的 TR 特化版，鍵與值可以含這四種占位符：`{{value}}` `{{level}}` `{{charges}}` `{{duration}}`
-
-- 英文鍵中的每個占位符，用一個「數字或範圍」的捕獲群組比對，例如 `[\d.,+\-]+`，範圍如 `1-5`、`10 ~ 20` 也要吃得下。
-- **占位符依「出現順序」對應，名稱只是標籤**：譯文第 N 個占位符 = 英文第 N 個捕獲到的數字。因此譯文的順序必須與英文一致（`build-bundle.mjs` 會驗證）。
-- 譯文可以比英文少用占位符（例如英文的 `({{charges}}/{{charges}} Charges)` 譯文只需取一次）。
-
-範例：
-
-```json
-"+{{value}} To All Skills": "+{{value}} 所有技能"
-```
-
-`+2 To All Skills` → `+2 所有技能`
-
-### 顯示格式（`display`）
-
-本專案在 Traderie 採用的顯示約定如下，記錄在 `platforms.json` 與每份 bundle 的 `meta.display`：
-
-| 區塊 | 格式 | 結果 |
-|------|------|------|
-| `items` | `zh(en)` | `諧角之冠(Harlequin Crest)` |
-| `affixes` | `zh` | `+2 所有技能` |
-| `ui` | `zh` | `登出` |
-
-這只是**預設建議**。你的網站可以自行選擇 `items` 純中文或中英並列。
-
----
-
-## 單檔 bundle（建議其他網站使用）
-
-不想自己合併多份 JSON 的話，可以直接用每個平台的 bundle：
+## 倉庫結構
 
 ```
-{
-  "schema": 1,                       // bundle 欄位版本
-  "hash": "b354753c5793",            // 字典內容雜湊（可用於快取判斷）
-  "meta": { "platform": "traderie", "license": "MIT", "display": {...}, "counts": {...} },
-  "items":   { "English": "中文", ... },
-  "affixes": { "模板": "模板", ... },
-  "ui":      { "English": "中文", ... },
-  "changelog": { ... }               // 可選
-}
+D2R-storehouse/
+│
+├── d2r-translation-data/               # 通用翻譯資料（純 JSON，各平台共用）【人工維護】
+│   ├── item/
+│   │   ├── items.js                    # 原始道具字典（window.D2R_ITEMS，保留，不參與打包）
+│   │   ├── categories/                 # 【人工維護】道具字典，依類別分檔；底下所有 .json 都會自動合併（新增分類＝新增檔案）
+│   │   │   ├── runes.json              #   符文
+│   │   │   ├── runewords.json          #   符文之語
+│   │   │   ├── uniques.json            #   獨特
+│   │   │   ├── sets.json               #   套裝
+│   │   │   ├── bases.json              #   基礎裝備
+│   │   │   ├── charms.json             #   咒符
+│   │   │   ├── special.json            #   特殊道具（鑰匙、精華、雕像、世界之石碎片…）
+│   │   │   ├── skills.json             #   技能
+│   │   │   ├── gems.json               #   寶石
+│   │   │   ├── Jewel.json              #   珠寶（彩虹刻面等）
+│   │   │   └── misc.json               #   雜物（活力藥水、護身符、珠寶、戒指、金幣）
+│   │   └── items.json                  # ⚙️ 自動產生：上面所有分類合併成的扁平字典，請勿手動編輯
+│   ├── affixes/
+│   │   └── affixes.js                  # 原始屬性詞綴字典（window.D2R_AFFIXES，正則格式，保留，不參與打包）
+│   ├── Platform/
+│   │   ├── tr_affixes.json             # 屬性詞綴字典 — TR 特化版（正則改為 {{value}} 等占位符）
+│   │   ├── tr_ui.json                  # Traderie 平台介面翻譯
+│   │   └── tr_changelog.json           # 更新歷程（腳本內「📋 更新」顯示）
+│   ├── platforms.json                  # 打包設定（顯示格式、各平台的 UI 來源與輸出位置）
+│   ├── README.md                       # 字典格式說明（給其他網站／專案的整合者）
+│   └── LICENSE                         # 字典授權：MIT
+│
+├── d2r-traderie-translation/           # Traderie 平台腳本
+│   ├── D2r_traderie_translation_main.user.js        # 主體腳本（Greasy Fork 發佈的就是這份）
+│   ├── D2r traderie translate cn loader.user.js     # 進階：GitHub 載入器（選用）
+│   ├── traderie.bundle.json            # ⚙️ 自動產生：通用字典 + Traderie UI + 更新歷程，合成單一檔案
+│   └── LICENSE                         # 腳本授權：CC BY-ND 4.0
+│
+├── scripts/build-bundle.mjs            # 驗證字典並打包（Node 18+，無外部依賴）
+├── .github/workflows/build-bundle.yml  # 字典有變動時：驗證 → 打包 → commit → 部署到 GitHub Pages
+├── other/                              # 其他獨立的小腳本（與 Traderie 翻譯無關）
+└── LICENSE.md                          # 授權總覽
 ```
-
-- 三個區塊**分開存放、不攤平**：因為它們的比對方式與顯示格式都不同（道具是整詞比對、詞綴是帶占位符的規則、UI 是句子片段）。
-- 取得位置（Traderie 的 bundle）：
-  - **GitHub Pages（建議）**：`https://awdrrawd.github.io/D2R-storehouse/traderie.bundle.json`
-  - 倉庫內：`../d2r-traderie-translation/traderie.bundle.json`（可用 raw.githubusercontent.com 或 jsDelivr 取得）
-- 建議的取得順序：Pages → raw → jsDelivr，並在本機保留上次成功的快取。raw.githubusercontent.com 對未驗證請求有限流，高頻率請求可能被回 429，不適合當唯一來源。
-- 請求時建議使用 `Cache-Control: no-cache` 讓瀏覽器以 ETag 重新驗證（沒變動時回 304），不需要附加時間戳。
-- bundle 由 CI 自動產生並部署，請勿手動編輯；來源有變動時會自動更新。
 
 ---
 
-## 新增一個平台
+## 功能特色
 
-1. 新增該平台的 UI 字典，例如 `Platform/<name>_ui.json`（格式同 `tr_ui.json`）。
-2. 在 `platforms.json` 的 `platforms` 陣列加一筆：
+- 📖 **全頁面繁體中文翻譯**：道具名稱、屬性詞綴、介面文字
+- 🔍 **中文搜尋**：在 Search options / Search Stats / More Filters 等搜尋欄位輸入中文，自動轉換為英文送出（支援注音、拼音等輸入法選字）
+- ✏️ **快速編輯**：在個人頁面的 列表 / 願望清單 內添加快速修改報價的按鈕
+- 🔔 **清除通知**：在通知頁面中添加單筆刪除與全部刪除的快捷按鈕
+- 🔊 **聊天音效**：視窗未在前景時有新訊息會播放提示音；可自行決定是否「音效後自動標為已讀」
+- 🔄 **自動更新**：字典與腳本更新後下次開頁面即生效，字典離線時自動使用上次快取
+- 📱 **支援手機**：在支援 Userscripts App 的手機瀏覽器上也能使用
 
-   ```json
-   { "id": "<name>", "ui": "Platform/<name>_ui.json", "out": "<資料夾>/<name>.bundle.json" }
+---
+
+## 安裝方式（Traderie 平台中文化）
+
+### 1. 安裝使用者腳本管理器
+
+| 平台 | 連結 |
+|------|------|
+| Chrome / Edge / Firefox | [Tampermonkey](https://www.tampermonkey.net/) |
+| iOS Safari | [Userscripts App](https://apps.apple.com/app/userscripts/id1463298887) |
+
+### 2. 安裝腳本（建議：Greasy Fork 主體版）
+
+點擊下方連結，在 Tampermonkey 確認安裝：
+
+**[💻 從 Greasy Fork 安裝「Traderie D2R Chinese Translator + Chinese search」](https://greasyfork.org/zh-TW/scripts/570784-traderie-d2r-chinese-translator-chinese-search)**
+
+安裝完成後，前往 [Traderie D2R](https://traderie.com/diablo2resurrected) 即可看到繁體中文介面。
+
+- 這是**單檔的主體腳本**，由 Greasy Fork 負責版本更新；字典則在每次開頁面時自動從 GitHub 載入最新版，不需要為了字典更新而重裝腳本。
+- 進階使用者若希望「腳本本體」也直接跟著 GitHub `main` 分支走，可改裝 [載入器](https://github.com/awdrrawd/D2R-storehouse/raw/refs/heads/main/d2r-traderie-translation/D2r%20traderie%20translate%20cn%20loader.user.js)。
+- ⚠️ **兩者請擇一安裝，不要同時安裝**（同時安裝時載入器會自動略過，但沒有必要）。
+
+---
+
+## 更新說明
+
+| 項目 | 更新方式 |
+|------|---------|
+| 主體腳本（Greasy Fork 版） | Tampermonkey 依 Greasy Fork 的版本自動偵測並提示更新 |
+| 主體腳本（載入器版） | 每次開頁面從 GitHub 抓取；失敗時使用上次成功的快取 |
+| 字典資料 | 每次開頁面載入單一打包檔 `traderie.bundle.json`，來源依序為 **GitHub Pages → raw.githubusercontent.com → jsDelivr → 本機快取**（前者失敗才改用後者；離線或 GitHub 異常時仍可用上次的快取）。修改原始字典後由 CI 自動打包並部署，通常數分鐘內生效 |
+
+---
+
+## 翻譯資料說明
+
+字典分為「**原始字典**」與「**TR 特化版**」：
+
+- **原始字典**（`item/items.js`、`affixes/affixes.js`）保留不動，作為日後擴充與其他專案的起點；不參與打包，也不會自動與 JSON 同步。
+- **TR 特化版**（`item/categories/*.json`、`tr_affixes.json`、`tr_ui.json`）是腳本與 CI 實際使用的純 JSON；`item/items.json` 由 CI 把分類檔合併產生，授權 MIT，其他網站或專案也可直接使用。
+**完整的格式約定、占位符規則、如何新增平台，請見 [`d2r-translation-data/README.md`](d2r-translation-data/README.md)。**
+
+| 檔案 | 內容 | 規模 |
+|------|------|------|
+| `item/categories/*.json` | 道具、符文、符文之語、套裝、獨特、基礎裝備、咒符、特殊道具、技能、寶石、雜物（CI 自動合併成 `item/items.json`） | 約 1,500 條 |
+| `Platform/tr_affixes.json` | 屬性詞綴（來源：[d2r.world](https://d2r.world) EN/ZH 配對） | 約 630 條 |
+| `Platform/tr_ui.json` | Traderie 介面文字 | 約 630 條 |
+
+**單檔 bundle**：`d2r-traderie-translation/traderie.bundle.json` 由 CI 把以上字典合併成一份，三個區塊（`items` / `affixes` / `ui`）**分開存放、不攤平**，並在 `meta.display` 記錄顯示約定：
+
+| 區塊 | 顯示 | 範例 |
+|------|------|------|
+| 道具 `items` | 中文(English) | `諧角之冠(Harlequin Crest)` |
+| 詞綴 `affixes` | 純中文 | `+2 所有技能` |
+| 平台介面 `ui` | 純中文 | `登出` |
+
+字典資料本身只放中文，不含括號英文；顯示格式由使用端依 `meta.display` 決定。
+
+---
+
+## 參與維護字典
+
+1. 只編輯 `d2r-translation-data/` 底下的原始 JSON（`item/categories/*.json`、`Platform/tr_affixes.json`、`Platform/tr_ui.json`，發版時加上 `tr_changelog.json`），**不要**手動改 `item/items.json` 與任何 `*.bundle.json`（兩者都由 CI 產生）。新增道具時，放進對應類別檔即可；新增分類則直接在 `item/categories/` 新增一個 `.json` 檔，不需要登記；同一個英文鍵不能同時出現在兩個類別檔。
+2. 本機可先驗證 + 打包：
+
+   ```bash
+   node scripts/build-bundle.mjs          # 驗證並產生所有平台的 bundle
+   node scripts/build-bundle.mjs --check  # 只驗證，並確認 bundle 是最新的（不寫檔）
    ```
 
-   `out` 必須在倉庫內且檔名以 `.bundle.json` 結尾（CI 靠這個樣式自動 commit）。`changelog`、`allowBlankUi` 為選填。
-3. 推送後 CI 會自動驗證並產生 `<name>.bundle.json`（內容 = 通用的道具與詞綴 + 該平台 UI）。
-4. 本機可先執行 `node scripts/build-bundle.mjs` 預覽；它會驗證重複鍵、空白譯文、占位符順序、詞綴能否編譯成正則等。
+3. 驗證會檢查：JSON 語法、**重複的鍵**（`JSON.parse` 會靜默覆蓋，所以另外掃描）、空白譯文、詞綴占位符的**順序是否與英文一致**、詞綴能否編譯成正則、更新日誌格式；並警告大小寫重複、前後空白、同名道具。
+4. 推送到 `main` 後，GitHub Actions 會自動驗證、在 `item/items.json` 或 bundle 有變動時 commit 更新，並把 bundle 與主體腳本**部署到 GitHub Pages**；Pull Request 則只做驗證與「bundle 是否最新」檢查。
+5. **發版與路徑約定**：腳本請求的檔案路徑（目前是 `d2r-traderie-translation/traderie.bundle.json`）是對外契約，已發布的版本會一直去抓它，**不要搬動或改名**。如果非改不可，必須同時**升腳本版號**並發布，否則管理器會認為已是最新而不更新，舊版玩家就會 404。同一個版號不要發布兩種不同的行為。
+
+> **維護者一次性設定**：Settings → Pages → Build and deployment → Source 選 **GitHub Actions**。
+> 部署內容：`https://awdrrawd.github.io/D2R-storehouse/` 下的 `traderie.bundle.json`、`D2r_traderie_translation_main.user.js` 與一個索引頁。
 
 ---
 
-## 授權
+## 語言支援說明
 
-本目錄所有字典資料依 [MIT](LICENSE) 授權。遊戲內容與名稱屬 Blizzard Entertainment 所有。
+| 語言 | 翻譯方式 |
+|------|---------|
+| 繁體中文 | 人工維護字典，為本專案主要翻譯語言 |
+| 簡體中文 | 由繁體中文輸出透過 [OpenCC](https://github.com/BYVoid/OpenCC) 轉換，**未另行維護簡體字典** |
+
+> 簡體中文的準確度取決於 OpenCC 的轉換品質，部分遊戲專有名詞與官方簡體版本有所差異。
+
+---
+
+## 問題回報
+
+遇使用 BUG 請至 [Issues](https://github.com/awdrrawd/D2R-storehouse/issues) 回報。
+由於文本量過大，翻譯問題原則上短時間不修正。
+
+---
+
+## 版權聲明
+
+Copyright © 2024 awdrrawd.
+
+本倉庫依內容分為兩種授權，詳見 [LICENSE.md](LICENSE.md)：
+
+- **翻譯字典資料**（`d2r-translation-data/` 及由它自動產生的 `*.bundle.json`）：[MIT](d2r-translation-data/LICENSE)，可自由使用、修改、整合到其他網站或專案。
+- **其餘內容**（使用者腳本、建置腳本等）：[CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/)。
+  - **分享** — 以任何媒介或格式重製及散布
+  - **姓名標示** — 須適當標示原作者（likolisu）及來源連結
+  - **禁止改作** — 不得修改、重混或基於本內容建立衍生著作後再行散布
+
+> 簡單來說：字典可以自由使用；腳本可以轉載或分享，但**不可修改後重新發布**。若有合作或特殊授權需求，請透過 Issues 聯繫。
+
+---
+
+- **Diablo II: Resurrected** 及其所有遊戲內容、名稱、圖像均為 **Blizzard Entertainment** 之財產，本專案與 Blizzard 無任何官方關聯。
+- **Traderie** 平台及其介面為 Traderie 所有，本專案僅為使用者端的非官方在地化工具，不修改平台本身。
