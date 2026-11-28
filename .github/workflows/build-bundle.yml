@@ -26,10 +26,6 @@ on:
       - '.github/workflows/build-bundle.yml'
       - '!d2r-translation-data/item/items.json'   # 機器產生的合併檔，bot 的 commit 不再觸發
   pull_request:
-    paths:
-      - 'd2r-translation-data/**'
-      - 'scripts/build-bundle.mjs'
-      - '**/*.bundle.json'
   workflow_dispatch:
 
 # 預設唯讀：沒有自行宣告 permissions 的 job 一律只有 contents: read
