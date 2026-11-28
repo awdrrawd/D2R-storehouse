@@ -15,9 +15,20 @@ D2R-storehouse/
 │
 ├── d2r-translation-data/               # 通用翻譯資料（純 JSON，各平台共用）【人工維護】
 │   ├── item/
-│   │   ├── items.js                    # 原始道具字典（window.D2R_ITEMS，保留）
-│   │   ├── affixes.js                  # 原始屬性詞綴字典（window.D2R_AFFIXES，正則格式，保留）
-│   │   └── items.json                  # 道具字典 — TR 特化版
+│   │   ├── items.js                    # 原始道具字典（window.D2R_ITEMS，保留，不參與打包）
+│   │   ├── categories/                 # 【人工維護】道具字典，依類別分檔（TR 特化版）
+│   │   │   ├── runes-runewords.json    #   符紋 + 符紋之語
+│   │   │   ├── uniques.json            #   獨特
+│   │   │   ├── sets.json               #   套裝
+│   │   │   ├── bases.json              #   基礎裝備
+│   │   │   ├── charms.json             #   咒符
+│   │   │   ├── special.json            #   特殊道具（鑰匙、精華、雕像、世界之石碎片…）
+│   │   │   ├── skills.json             #   技能
+│   │   │   ├── gems.json               #   寶石
+│   │   │   └── misc.json               #   雜物（活力藥水、護身符、珠寶、戒指、金幣）
+│   │   └── items.json                  # ⚙️ 自動產生：上面所有分類合併成的扁平字典，請勿手動編輯
+│   ├── affixes/
+│   │   └── affixes.js                  # 原始屬性詞綴字典（window.D2R_AFFIXES，正則格式，保留，不參與打包）
 │   ├── Platform/
 │   │   ├── tr_affixes.json             # 屬性詞綴字典 — TR 特化版（正則改為 {{value}} 等占位符）
 │   │   ├── tr_ui.json                  # Traderie 平台介面翻譯
@@ -89,13 +100,13 @@ D2R-storehouse/
 
 字典分為「**原始字典**」與「**TR 特化版**」：
 
-- **原始字典**（`item/items.js`、`item/affixes.js`）保留不動，作為日後擴充與其他專案的起點；不參與打包，也不會自動與 JSON 同步。
-- **TR 特化版**（`items.json`、`tr_affixes.json`、`tr_ui.json`）是腳本與 CI 實際使用的純 JSON，授權 MIT，其他網站或專案也可直接使用。
+- **原始字典**（`item/items.js`、`affixes/affixes.js`）保留不動，作為日後擴充與其他專案的起點；不參與打包，也不會自動與 JSON 同步。
+- **TR 特化版**（`item/categories/*.json`、`tr_affixes.json`、`tr_ui.json`）是腳本與 CI 實際使用的純 JSON；`item/items.json` 由 CI 把分類檔合併產生，授權 MIT，其他網站或專案也可直接使用。
 **完整的格式約定、占位符規則、如何新增平台，請見 [`d2r-translation-data/README.md`](d2r-translation-data/README.md)。**
 
 | 檔案 | 內容 | 規模 |
 |------|------|------|
-| `item/items.json` | 道具、符文、符文之語、套裝、獨特裝備、技能名稱 | 約 1,500 條 |
+| `item/categories/*.json` | 道具、符紋、符紋之語、套裝、獨特、基礎裝備、咒符、特殊道具、技能、寶石、雜物（CI 合併成 `item/items.json`） | 約 1,500 條 |
 | `Platform/tr_affixes.json` | 屬性詞綴（來源：[d2r.world](https://d2r.world) EN/ZH 配對） | 約 630 條 |
 | `Platform/tr_ui.json` | Traderie 介面文字 | 約 630 條 |
 
@@ -113,7 +124,7 @@ D2R-storehouse/
 
 ## 參與維護字典
 
-1. 只編輯 `d2r-translation-data/` 底下的原始 JSON（`item/items.json`、`Platform/tr_affixes.json`、`Platform/tr_ui.json`，發版時加上 `tr_changelog.json`），**不要**手動改任何 `*.bundle.json`。
+1. 只編輯 `d2r-translation-data/` 底下的原始 JSON（`item/categories/*.json`、`Platform/tr_affixes.json`、`Platform/tr_ui.json`，發版時加上 `tr_changelog.json`），**不要**手動改 `item/items.json` 與任何 `*.bundle.json`（兩者都由 CI 產生）。新增道具時，放進對應類別檔即可；同一個英文鍵不能同時出現在兩個類別檔。
 2. 本機可先驗證 + 打包：
 
    ```bash
@@ -122,7 +133,7 @@ D2R-storehouse/
    ```
 
 3. 驗證會檢查：JSON 語法、**重複的鍵**（`JSON.parse` 會靜默覆蓋，所以另外掃描）、空白譯文、詞綴占位符的**順序是否與英文一致**、詞綴能否編譯成正則、更新日誌格式；並警告大小寫重複、前後空白、同名道具。
-4. 推送到 `main` 後，GitHub Actions 會自動驗證、在 bundle 有變動時 commit 更新，並把 bundle 與主體腳本**部署到 GitHub Pages**；Pull Request 則只做驗證與「bundle 是否最新」檢查。
+4. 推送到 `main` 後，GitHub Actions 會自動驗證、在 `item/items.json` 或 bundle 有變動時 commit 更新，並把 bundle 與主體腳本**部署到 GitHub Pages**；Pull Request 則只做驗證與「bundle 是否最新」檢查。
 5. **發版與路徑約定**：腳本請求的檔案路徑（目前是 `d2r-traderie-translation/traderie.bundle.json`）是對外契約，已發布的版本會一直去抓它，**不要搬動或改名**。如果非改不可，必須同時**升腳本版號**並發布，否則管理器會認為已是最新而不更新，舊版玩家就會 404。同一個版號不要發布兩種不同的行為。
 
 > **維護者一次性設定**：Settings → Pages → Build and deployment → Source 選 **GitHub Actions**。
