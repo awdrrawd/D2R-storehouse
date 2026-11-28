@@ -25,7 +25,7 @@ D2R-storehouse/
 │   │   │   ├── special.json            #   特殊道具（鑰匙、精華、雕像、世界之石碎片…）
 │   │   │   ├── skills.json             #   技能
 │   │   │   ├── gems.json               #   寶石
-│   │   │   ├── Jewel.json              #   珠寶（彩虹刻面等）
+│   │   │   ├── jewel.json              #   珠寶（彩虹刻面等）
 │   │   │   └── misc.json               #   雜物（活力藥水、護身符、珠寶、戒指、金幣）
 │   │   └── items.json                  # ⚙️ 自動產生：上面所有分類合併成的扁平字典，請勿手動編輯
 │   ├── affixes/
