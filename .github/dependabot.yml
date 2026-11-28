@@ -1,10 +1,20 @@
 # workflow 內的 Action 都釘死在 commit SHA（防供應鏈攻擊），代價是不會自動更新。
-# 這裡讓 Dependabot 每週提 PR 更新 SHA（會一併更新後面的版本註解），由維護者審核後合併。
+# 這裡讓 Dependabot 每週檢查一次，由維護者審核後合併。
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # 新版本發布滿 7 天才提 PR，避免剛發布就遇到被撤回或有嚴重錯誤的版本
+    cooldown:
+      default-days: 7
+    groups:
+      # 小版本（minor）與修補版（patch）合併成一個 PR；
+      # major 沒有列入群組，所以每個 Action 的 major 更新會各自獨立開 PR
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
     commit-message:
       prefix: "chore(ci)"
