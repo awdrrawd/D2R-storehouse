@@ -1,7 +1,7 @@
 name: Build & publish dictionary bundles
 
 # 原始字典（d2r-translation-data/ 底下的 JSON 與 platforms.json）有變動時：
-#   1. 驗證資料，依 platforms.json 為每個平台重新產生 *.bundle.json
+#   1. 驗證資料，合併 item/categories/*.json 成 item/items.json，並依 platforms.json 為每個平台重新產生 *.bundle.json
 #   2. 有變動就由 github-actions 自動 commit 回 main
 #   3. 把 bundle 與主體腳本發布到 GitHub Pages
 # Pull Request 只跑 validate job（唯讀），不 commit、不部署。
@@ -23,6 +23,7 @@ on:
       - 'scripts/build-bundle.mjs'
       - 'd2r-traderie-translation/*.user.js'
       - '.github/workflows/build-bundle.yml'
+      - '!d2r-translation-data/item/items.json'   # 機器產生的合併檔，bot 的 commit 不再觸發
   pull_request:
     paths:
       - 'd2r-translation-data/**'
@@ -77,10 +78,10 @@ jobs:
 
       - name: Commit updated bundles
         run: |
-          if [ -n "$(git status --porcelain -- '*.bundle.json')" ]; then
+          if [ -n "$(git status --porcelain -- '*.bundle.json' 'd2r-translation-data/item/items.json')" ]; then
             git config user.name  "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- '*.bundle.json'
+            git add -- '*.bundle.json' 'd2r-translation-data/item/items.json'
             git commit -m "chore: rebuild dictionary bundles [skip ci]"
             git push
           else
@@ -105,7 +106,7 @@ jobs:
           ls -la _site
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0   # v4 起內部的 upload-artifact 已釘 SHA（v3 內部用 @v4 浮動標籤，會被「必須釘 SHA」規則擋下）
         with:
           path: _site
 

@@ -11,7 +11,7 @@
 | 檔案 | 格式 | 說明 |
 |------|------|------|
 | `item/items.js` | `window.D2R_ITEMS = { "English": "中文" }` | 原始道具字典（符文、符文之語、套裝、獨特裝備、技能名稱） |
-| `item/affixes.js` | `window.D2R_AFFIXES = [ [英文 regex, 中文模板], … ]` | 原始屬性詞綴字典，英文為正則、`$1 $2…` 對應捕獲群組 |
+| `affixes/affixes.js` | `window.D2R_AFFIXES = [ [英文 regex, 中文模板], … ]` | 原始屬性詞綴字典，英文為正則、`$1 $2…` 對應捕獲群組 |
 
 這兩份是原始字典，**予以保留**，之後擴充或給其他專案使用都以它們為起點。**它們不參與打包，也不會自動與下方的 JSON 同步**。
 
@@ -19,7 +19,8 @@
 
 | 檔案 | 格式 | 說明 |
 |------|------|------|
-| `item/items.json` | `{ "English": "中文" }` | 道具字典的 Traderie 版（純 JSON，方便腳本與 CI 處理） |
+| `item/categories/*.json` | `{ "English": "中文" }` | 道具字典的 Traderie 版，**依類別分檔**（人工維護），目前有 `runes`、`runewords`、`uniques`、`sets`、`bases`、`charms`、`special`、`skills`、`gems`、`misc`、`Jewel` |
+| `item/items.json` | `{ "English": "中文" }` | ⚙️ **自動產生**：CI 自動掃描 `item/categories/` 底下**所有** `.json`（含子資料夾）合併而成，請勿手動編輯；新增分類只要新增檔案，不需登記 |
 | `Platform/tr_affixes.json` | `{ "模板": "模板" }` | 詞綴字典的 Traderie 版：正則改寫成 `{{value}}` 等占位符，見下方 |
 | `Platform/tr_ui.json` | `{ "English": "中文" }` | Traderie 網站的介面文字 |
 | `Platform/tr_changelog.json` | 物件 | 腳本內顯示的更新歷程 |

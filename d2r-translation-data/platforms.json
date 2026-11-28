@@ -2,20 +2,23 @@
   "schema": 1,
   "license": "MIT",
   "core": {
-    "items":   "item/items.json",
+    "items": "item/items.json",
+    "itemsDir": "item/categories",
     "affixes": "Platform/tr_affixes.json"
   },
   "display": {
-    "items":   "zh(en)",
+    "items": "zh(en)",
     "affixes": "zh",
-    "ui":      "zh"
+    "ui": "zh"
   },
   "platforms": [
     {
       "id": "traderie",
       "ui": "Platform/tr_ui.json",
       "changelog": "Platform/tr_changelog.json",
-      "allowBlankUi": ["Diablo II: Resurrected"],
+      "allowBlankUi": [
+        "Diablo II: Resurrected"
+      ],
       "out": "d2r-traderie-translation/traderie.bundle.json"
     }
   ]
