@@ -66,6 +66,7 @@ window.D2R_ITEMS = {
   "Wealth":           "財富",      "White":          "蒼白",
   "Wind":             "輕風",      "Wisdom":         "智慧",
   "Wrath":            "憤怒",      "Zephyr":         "和風",
+  "Mania":            "狂躁",
 
   // ── 咒符 ──
   "Grand Charm": "大型咒符",  "Large Charm":    "中型咒符",
