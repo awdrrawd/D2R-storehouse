@@ -6,7 +6,7 @@
  *   node scripts/build-bundle.mjs --check   只驗證，並確認所有 bundle 都是最新的（CI / PR 使用，不寫檔）
  *
  * 來源（人類編輯這些，路徑為既有契約，請勿搬動或改名）：
- *   通用層：item/categories/*.json（依 platforms.json 的 core.itemCategories 合併成 item/items.json）
+ *   通用層：item/categories/ 底下所有 *.json（自動掃描、合併成 item/items.json，新增分類不需登記）
  *           · Platform/tr_affixes.json                         （與平台無關的遊戲文字）
  *   平台層：各平台自己的 UI 字典與更新日誌（見 platforms.json）
  * 產物（機器產生，請勿手動編輯）：
@@ -15,7 +15,7 @@
  *
  * 輸出是決定性的（不含時間戳），資料沒變就不會產生多餘的 commit。只用 Node 內建模組，Node >= 18。
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,24 +114,39 @@ if (!Array.isArray(manifest.platforms) || !manifest.platforms.length) err('platf
 
 // ── 通用層（只驗證一次）──────────────────────────────────────────────────
 scope = '[core] ';
-// items：由 core.itemCategories 列出的分類檔依序合併而成（人類只編輯 item/categories/*.json）
+// items：core.itemsDir 底下「所有」*.json（含子資料夾）依檔名排序後合併（人類只編輯這些分類檔，新增分類＝新增檔案，不需登記）
 const items = {};
 const itemOwner = new Map();      // 英文鍵 → 來源分類，用來抓跨檔重複
 const itemLower = new Map();      // 小寫鍵 → 原鍵，用來警告跨檔只差大小寫
 const itemsOutRel = manifest.core?.items || '';
+const itemsDirRel = manifest.core?.itemsDir || '';
 if (!itemsOutRel) err('platforms.json: core.items（合併後輸出路徑）未設定');
-if (!Array.isArray(manifest.core?.itemCategories) || !manifest.core.itemCategories.length) err('platforms.json: core.itemCategories 必須是非空陣列');
-const seenCat = new Set();
-for (const c of manifest.core?.itemCategories || []) {
-  if (!c.id || !c.file) { err(`itemCategories: 項目缺少 id 或 file：${JSON.stringify(c)}`); continue; }
-  if (seenCat.has(c.id)) { err(`itemCategories: id 重複 ${c.id}`); continue; } seenCat.add(c.id);
-  const part = loadFlat(`items/${c.id}`, c.file);
-  validateFlat(`items/${c.id}`, part);
+if (!itemsDirRel) err('platforms.json: core.itemsDir（分類檔資料夾）未設定');
+
+/** 遞迴列出資料夾內所有 .json（相對於 baseDir 的路徑，統一用 / ，依小寫檔名排序以確保各平台輸出一致） */
+function listJson(baseDir, sub = '') {
+  const dir = join(baseDir, sub);
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const rel = sub ? `${sub}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...listJson(baseDir, rel));
+    else if (e.isFile() && /\.json$/i.test(e.name)) out.push(rel);
+  }
+  return out.sort((x, y) => { const a = x.toLowerCase(), b = y.toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; });
+}
+
+const itemFiles = itemsDirRel ? listJson(join(DATA, itemsDirRel)) : [];
+if (itemsDirRel && !itemFiles.length) err(`items: 在 ${itemsDirRel} 底下找不到任何 .json 分類檔`);
+for (const f of itemFiles) {
+  const id = f.replace(/\.json$/i, '');
+  const part = loadFlat(`items/${id}`, `${itemsDirRel}/${f}`);
+  validateFlat(`items/${id}`, part);
   for (const [k, v] of Object.entries(part)) {
-    if (itemOwner.has(k)) { err(`items: \"${k}\" 同時出現在分類 ${itemOwner.get(k)} 與 ${c.id}（請只保留一處）`); continue; }
-    itemOwner.set(k, c.id);
+    if (itemOwner.has(k)) { err(`items: \"${k}\" 同時出現在分類 ${itemOwner.get(k)} 與 ${id}（請只保留一處）`); continue; }
+    itemOwner.set(k, id);
     const lk = k.toLowerCase();
-    if (itemLower.has(lk)) warn(`items: \"${k}\"（${c.id}）與 \"${itemLower.get(lk)}\"（${itemOwner.get(itemLower.get(lk))}）只差大小寫`);
+    if (itemLower.has(lk)) warn(`items: \"${k}\"（${id}）與 \"${itemLower.get(lk)}\"（${itemOwner.get(itemLower.get(lk))}）只差大小寫`);
     else itemLower.set(lk, k);
     items[k] = v;
   }

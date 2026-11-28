@@ -3,44 +3,7 @@
   "license": "MIT",
   "core": {
     "items": "item/items.json",
-    "itemCategories": [
-      {
-        "id": "runes-runewords",
-        "file": "item/categories/runes-runewords.json"
-      },
-      {
-        "id": "uniques",
-        "file": "item/categories/uniques.json"
-      },
-      {
-        "id": "sets",
-        "file": "item/categories/sets.json"
-      },
-      {
-        "id": "bases",
-        "file": "item/categories/bases.json"
-      },
-      {
-        "id": "charms",
-        "file": "item/categories/charms.json"
-      },
-      {
-        "id": "special",
-        "file": "item/categories/special.json"
-      },
-      {
-        "id": "skills",
-        "file": "item/categories/skills.json"
-      },
-      {
-        "id": "gems",
-        "file": "item/categories/gems.json"
-      },
-      {
-        "id": "misc",
-        "file": "item/categories/misc.json"
-      }
-    ],
+    "itemsDir": "item/categories",
     "affixes": "Platform/tr_affixes.json"
   },
   "display": {

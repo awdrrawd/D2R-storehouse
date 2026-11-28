@@ -16,8 +16,9 @@ D2R-storehouse/
 ├── d2r-translation-data/               # 通用翻譯資料（純 JSON，各平台共用）【人工維護】
 │   ├── item/
 │   │   ├── items.js                    # 原始道具字典（window.D2R_ITEMS，保留，不參與打包）
-│   │   ├── categories/                 # 【人工維護】道具字典，依類別分檔（TR 特化版）
-│   │   │   ├── runes-runewords.json    #   符紋 + 符紋之語
+│   │   ├── categories/                 # 【人工維護】道具字典，依類別分檔；底下所有 .json 都會自動合併（新增分類＝新增檔案）
+│   │   │   ├── runes.json              #   符紋
+│   │   │   ├── runewords.json          #   符紋之語
 │   │   │   ├── uniques.json            #   獨特
 │   │   │   ├── sets.json               #   套裝
 │   │   │   ├── bases.json              #   基礎裝備
@@ -25,6 +26,7 @@ D2R-storehouse/
 │   │   │   ├── special.json            #   特殊道具（鑰匙、精華、雕像、世界之石碎片…）
 │   │   │   ├── skills.json             #   技能
 │   │   │   ├── gems.json               #   寶石
+│   │   │   ├── Jewel.json              #   珠寶（彩虹刻面等）
 │   │   │   └── misc.json               #   雜物（活力藥水、護身符、珠寶、戒指、金幣）
 │   │   └── items.json                  # ⚙️ 自動產生：上面所有分類合併成的扁平字典，請勿手動編輯
 │   ├── affixes/
@@ -106,7 +108,7 @@ D2R-storehouse/
 
 | 檔案 | 內容 | 規模 |
 |------|------|------|
-| `item/categories/*.json` | 道具、符紋、符紋之語、套裝、獨特、基礎裝備、咒符、特殊道具、技能、寶石、雜物（CI 合併成 `item/items.json`） | 約 1,500 條 |
+| `item/categories/*.json` | 道具、符紋、符紋之語、套裝、獨特、基礎裝備、咒符、特殊道具、技能、寶石、雜物（CI 自動合併成 `item/items.json`） | 約 1,500 條 |
 | `Platform/tr_affixes.json` | 屬性詞綴（來源：[d2r.world](https://d2r.world) EN/ZH 配對） | 約 630 條 |
 | `Platform/tr_ui.json` | Traderie 介面文字 | 約 630 條 |
 
@@ -124,7 +126,7 @@ D2R-storehouse/
 
 ## 參與維護字典
 
-1. 只編輯 `d2r-translation-data/` 底下的原始 JSON（`item/categories/*.json`、`Platform/tr_affixes.json`、`Platform/tr_ui.json`，發版時加上 `tr_changelog.json`），**不要**手動改 `item/items.json` 與任何 `*.bundle.json`（兩者都由 CI 產生）。新增道具時，放進對應類別檔即可；同一個英文鍵不能同時出現在兩個類別檔。
+1. 只編輯 `d2r-translation-data/` 底下的原始 JSON（`item/categories/*.json`、`Platform/tr_affixes.json`、`Platform/tr_ui.json`，發版時加上 `tr_changelog.json`），**不要**手動改 `item/items.json` 與任何 `*.bundle.json`（兩者都由 CI 產生）。新增道具時，放進對應類別檔即可；新增分類則直接在 `item/categories/` 新增一個 `.json` 檔，不需要登記；同一個英文鍵不能同時出現在兩個類別檔。
 2. 本機可先驗證 + 打包：
 
    ```bash

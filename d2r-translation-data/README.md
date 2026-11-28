@@ -19,8 +19,8 @@
 
 | 檔案 | 格式 | 說明 |
 |------|------|------|
-| `item/categories/*.json` | `{ "English": "中文" }` | 道具字典的 Traderie 版，**依類別分檔**（人工維護）：`runes-runewords`、`uniques`、`sets`、`bases`、`charms`、`special`、`skills`、`gems`、`misc` |
-| `item/items.json` | `{ "English": "中文" }` | ⚙️ **自動產生**：CI 依 `platforms.json` 的 `core.itemCategories` 把分類檔合併而成，請勿手動編輯 |
+| `item/categories/*.json` | `{ "English": "中文" }` | 道具字典的 Traderie 版，**依類別分檔**（人工維護），目前有 `runes`、`runewords`、`uniques`、`sets`、`bases`、`charms`、`special`、`skills`、`gems`、`misc`、`Jewel` |
+| `item/items.json` | `{ "English": "中文" }` | ⚙️ **自動產生**：CI 自動掃描 `item/categories/` 底下**所有** `.json`（含子資料夾）合併而成，請勿手動編輯；新增分類只要新增檔案，不需登記 |
 | `Platform/tr_affixes.json` | `{ "模板": "模板" }` | 詞綴字典的 Traderie 版：正則改寫成 `{{value}}` 等占位符，見下方 |
 | `Platform/tr_ui.json` | `{ "English": "中文" }` | Traderie 網站的介面文字 |
 | `Platform/tr_changelog.json` | 物件 | 腳本內顯示的更新歷程 |
