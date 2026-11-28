@@ -1,0 +1,10 @@
+# workflow 內的 Action 都釘死在 commit SHA（防供應鏈攻擊），代價是不會自動更新。
+# 這裡讓 Dependabot 每週提 PR 更新 SHA（會一併更新後面的版本註解），由維護者審核後合併。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(ci)"

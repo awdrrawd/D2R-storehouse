@@ -2,8 +2,9 @@
 /**
  * 依 d2r-translation-data/platforms.json 為每個平台產生「單一檔案字典」，並在打包前驗證資料品質。
  *
- *   node scripts/build-bundle.mjs           驗證並產生所有平台的 *.bundle.json
- *   node scripts/build-bundle.mjs --check   只驗證，並確認所有 bundle 都是最新的（CI / PR 使用，不寫檔）
+ *   node scripts/build-bundle.mjs             驗證並產生所有平台的 *.bundle.json、item/items.json，並同步腳本版號
+ *   node scripts/build-bundle.mjs --validate  只驗證資料（PR 使用：不要求生成檔是最新的，貢獻者不必先在本機建置）
+ *   node scripts/build-bundle.mjs --check     驗證 + 確認所有生成檔都是最新的（不寫檔；維護者本機或 main 上的檢查）
  *
  * 來源（人類編輯這些，路徑為既有契約，請勿搬動或改名）：
  *   通用層：item/categories/ 底下所有 *.json（自動掃描、合併成 item/items.json，新增分類不需登記）
@@ -11,6 +12,7 @@
  *   平台層：各平台自己的 UI 字典與更新日誌（見 platforms.json）
  * 產物（機器產生，請勿手動編輯）：
  *   item/items.json（所有分類合併後的扁平字典）
+ *   各平台主體腳本的 @version 與 const VERSION（唯一來源 = 該平台 changelog 的 latest，發版只需改 changelog）
  *   platforms.json 中每個平台的 `out`，內容 = 通用層 + 該平台的 UI + changelog，分區存放
  *
  * 輸出是決定性的（不含時間戳），資料沒變就不會產生多餘的 commit。只用 Node 內建模組，Node >= 18。
@@ -23,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(REPO, 'd2r-translation-data');
 const SCHEMA = 1;                       // bundle 頂層欄位（items/affixes/ui/changelog）的版本；只加欄位不需遞增
-const CHECK_ONLY = process.argv.includes('--check');
+const VALIDATE_ONLY = process.argv.includes('--validate');   // 只驗證資料，不比對、不寫入生成檔
+const CHECK_ONLY = process.argv.includes('--check') || VALIDATE_ONLY;
 const DISPLAY_FORMATS = new Set(['zh', 'zh(en)']);
 
 const errors = [], warnings = [];
@@ -82,14 +85,14 @@ function validateFlat(name, obj, { affix = false, allowBlank = [] } = {}) {
   }
 }
 
-function checkItemCollisions(items) {
+function checkItemCollisions(items, allowZh = []) {
   const byZh = new Map();
   for (const [en, zh] of Object.entries(items)) {
     const c = zh.replace(/\(.*?\)/g, '').trim();
     if (!byZh.has(c)) byZh.set(c, []);
     byZh.get(c).push(en);
   }
-  for (const [zh, ens] of byZh) if (ens.length > 1) warn(`items: 「${zh}」同時對應多個道具：${ens.join(' / ')}（搜尋會全部列出，但顯示上無法區分）`);
+  for (const [zh, ens] of byZh) if (ens.length > 1 && !allowZh.includes(zh)) warn(`items: 「${zh}」同時對應多個道具：${ens.join(' / ')}（搜尋會全部列出，但顯示上無法區分）`);
 }
 
 function validateChangelog(cl) {
@@ -153,7 +156,7 @@ for (const f of itemFiles) {
 }
 const affixes = loadFlat('affixes', manifest.core?.affixes || '');
 validateFlat('affixes', affixes, { affix: true });
-checkItemCollisions(items);
+checkItemCollisions(items, manifest.core?.allowDuplicateZh || []);   // 白名單：遊戲本身就用同一個譯名的道具（見 platforms.json）
 
 // ── 各平台 ────────────────────────────────────────────────────────────────
 const jobs = [];
@@ -176,7 +179,15 @@ for (const p of manifest.platforms || []) {
     try { changelog = JSON.parse(readFileSync(join(DATA, p.changelog), 'utf8')); validateChangelog(changelog); }
     catch (e) { err(`changelog: ${e.message}`); }
   }
-  jobs.push({ p, out, ui, changelog });
+  let script = null;
+  if (p.script) {
+    const sp = resolve(REPO, p.script);
+    const srel = relative(REPO, sp);
+    if (srel.startsWith('..') || isAbsolute(srel) || !existsSync(sp)) err(`script 必須是倉庫內存在的檔案：${p.script}`);
+    else if (!changelog) err('設定了 script 就必須同時設定 changelog（版號以 changelog.latest 為準）');
+    else script = sp;
+  }
+  jobs.push({ p, out, ui, changelog, script });
 }
 
 scope = '';
@@ -189,15 +200,39 @@ if (errors.length) {
 
 // ── 產生合併後的 item/items.json（機器產生，請勿手動編輯）─────────────────
 let stale = 0;
+// --validate 不要求生成檔是最新的（由 main 上的 CI 重新產生），所以只在 --check 時才算「過期」
+const markStale = (msg) => { if (VALIDATE_ONLY) return; stale++; console.error(msg); };
 {
   const out = join(DATA, itemsOutRel);
   const output = JSON.stringify(items, null, 2) + '\n';
   const rel = relative(REPO, out).replace(/\\/g, '/');
   const current = existsSync(out) ? readFileSync(out, 'utf8') : null;
   if (current === output) console.log(`✅ [items] ${rel} 為最新（${Object.keys(items).length} 筆）`);
-  else if (CHECK_ONLY) { stale++; console.error(`❌ [items] ${rel} 不是最新的，請執行：node scripts/build-bundle.mjs`); }
+  else if (CHECK_ONLY) markStale(`❌ [items] ${rel} 不是最新的，請執行：node scripts/build-bundle.mjs`);
   else { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, output); console.log(`✅ [items] 已產生 ${rel}（${Object.keys(items).length} 筆）`); }
 }
+
+// ── 同步主體腳本版號（唯一來源 = changelog.latest）─────────────────────────
+// 只改 `// @version` 與 `const VERSION = '…'` 兩處；找不到任何一處就報錯，避免靜默失去同步
+function syncScriptVersion(file, version) {
+  const text = readFileSync(file, 'utf8');
+  const reMeta = /^(\/\/\s*@version\s+)\S+/m, reConst = /^(\s*const VERSION\s*=\s*')[^']*(';)/m;
+  if (!reMeta.test(text) || !reConst.test(text)) return { error: '找不到 // @version 或 const VERSION' };
+  const next = text.replace(reMeta, `$1${version}`).replace(reConst, `$1${version}$2`);
+  return { text, next };
+}
+for (const { p, script, changelog } of jobs) {
+  if (!script) continue;
+  scope = `[${p.id}] `;
+  const r = syncScriptVersion(script, changelog.latest);
+  const rel = relative(REPO, script).replace(/\\/g, '/');
+  if (r.error) { err(`${rel}: ${r.error}`); continue; }
+  if (r.text === r.next) console.log(`✅ [${p.id}] ${rel} 版號 ${changelog.latest} 已同步`);
+  else if (CHECK_ONLY) markStale(`❌ [${p.id}] ${rel} 的版號與 changelog.latest（${changelog.latest}）不一致，請執行：node scripts/build-bundle.mjs`);
+  else { writeFileSync(script, r.next); console.log(`✅ [${p.id}] 已把 ${rel} 的版號同步為 ${changelog.latest}`); }
+}
+scope = '';
+if (errors.length) { for (const e of errors) console.error('❌ ' + e); process.exit(1); }
 
 // ── 打包 ──────────────────────────────────────────────────────────────────
 // hash 只由「字典內容與顯示設定」決定（不含 changelog），腳本與其他消費者可據此判斷快取是否需要更新
@@ -220,8 +255,8 @@ for (const { p, out, ui, changelog } of jobs) {
   const kb = (Buffer.byteLength(output) / 1024).toFixed(1);
 
   if (current === output) console.log(`✅ [${p.id}] ${rel} 為最新（${kb} KB · hash ${hash}）`);
-  else if (CHECK_ONLY) { stale++; console.error(`❌ [${p.id}] ${rel} 不是最新的，請執行：node scripts/build-bundle.mjs`); }
+  else if (CHECK_ONLY) markStale(`❌ [${p.id}] ${rel} 不是最新的，請執行：node scripts/build-bundle.mjs`);
   else { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, output); console.log(`✅ [${p.id}] 已產生 ${rel}（${kb} KB · hash ${hash}）`); }
 }
-console.log(`   items ${Object.keys(items).length} · affixes ${Object.keys(affixes).length} · 警告 ${warnings.length}`);
+console.log(`   items ${Object.keys(items).length} · affixes ${Object.keys(affixes).length} · 警告 ${warnings.length}${VALIDATE_ONLY ? '（僅驗證模式，未比對生成檔）' : ''}`);
 if (stale) process.exit(1);

@@ -4,7 +4,10 @@
   "core": {
     "items": "item/items.json",
     "itemsDir": "item/categories",
-    "affixes": "Platform/tr_affixes.json"
+    "affixes": "Platform/tr_affixes.json",
+    "allowDuplicateZh": [
+      "鉤斧"
+    ]
   },
   "display": {
     "items": "zh(en)",
@@ -19,7 +22,8 @@
       "allowBlankUi": [
         "Diablo II: Resurrected"
       ],
-      "out": "d2r-traderie-translation/traderie.bundle.json"
+      "out": "d2r-traderie-translation/traderie.bundle.json",
+      "script": "d2r-traderie-translation/D2r_traderie_translation_main.user.js"
     }
   ]
 }

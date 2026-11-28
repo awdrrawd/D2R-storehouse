@@ -1,0 +1,11 @@
+# 機器產生的檔案：在 GitHub 的 PR diff 預設折疊，並不計入語言統計。
+# bundle 是單行壓縮 JSON，標成 -diff 避免產生無法閱讀的巨大 diff。
+*.bundle.json                                  -diff linguist-generated=true
+d2r-translation-data/item/items.json           linguist-generated=true
+
+# 統一換行，避免 Windows 與 CI 的 CRLF 差異讓「生成檔是否最新」誤判
+*.json  text eol=lf
+*.mjs   text eol=lf
+*.js    text eol=lf
+*.yml   text eol=lf
+*.md    text eol=lf
