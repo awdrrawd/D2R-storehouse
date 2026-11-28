@@ -4,7 +4,8 @@ name: Build & publish dictionary bundles
 #   1. 驗證資料，合併 item/categories/*.json 成 item/items.json，並依 platforms.json 為每個平台重新產生 *.bundle.json
 #   2. 有變動就由 github-actions 自動 commit 回 main
 #   3. 把 bundle 與主體腳本發布到 GitHub Pages
-# Pull Request 只跑 validate job（唯讀），不 commit、不部署。
+# Pull Request 只跑 validate job（唯讀）：只驗證資料（--validate），不要求 bundle 是最新的，貢獻者不必先在本機建置；
+#   生成檔（item/items.json、*.bundle.json、主體腳本版號）一律由 main 上的 build job 產生並 commit，PR 之間因此不會互相衝突。
 #
 # 權限設計（最小權限）：
 #   - 工作流程層級：contents: read（預設唯讀）
@@ -52,10 +53,10 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Validate dictionaries (PR)
-        run: node scripts/build-bundle.mjs --check
+        run: node scripts/build-bundle.mjs --validate
 
   # ── push / 手動：建置、commit、打包 Pages artifact（僅 main）──────
   build:
@@ -71,21 +72,24 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Validate & build bundles
         run: node scripts/build-bundle.mjs
 
       - name: Commit updated bundles
         run: |
-          if [ -n "$(git status --porcelain -- '*.bundle.json' 'd2r-translation-data/item/items.json')" ]; then
+          # 生成檔：合併字典、bundle、以及由 changelog.latest 同步版號的主體腳本
+          FILES=('*.bundle.json' 'd2r-translation-data/item/items.json' 'd2r-traderie-translation/D2r_traderie_translation_main.user.js')
+          if [ -n "$(git status --porcelain -- "${FILES[@]}")" ]; then
             git config user.name  "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- '*.bundle.json' 'd2r-translation-data/item/items.json'
+            git add -- "${FILES[@]}"
             git commit -m "chore: rebuild dictionary bundles [skip ci]"
+            git pull --rebase origin main   # 建置期間若有新的 push，先接上再推，避免 non-fast-forward
             git push
           else
-            echo "bundle 無變動"
+            echo "生成檔無變動"
           fi
 
       - name: Assemble Pages site

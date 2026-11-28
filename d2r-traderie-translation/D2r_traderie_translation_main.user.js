@@ -65,7 +65,8 @@ function __d2rShowError(e) {
     'use strict';
     // iOS Userscripts 沒有 unsafeWindow，直接存取會 ReferenceError 導致整支腳本靜默中止
     const PAGE = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
-    // 版本號只在這裡與上方 @version 兩處維護（發版時一起改）
+    // 版本號不要手動改：唯一來源是 d2r-translation-data/Platform/tr_changelog.json 的 latest，
+    // 由 scripts/build-bundle.mjs 同步到這裡與上方 @version（發版只需在 changelog 新增一筆）
     const VERSION = '2.6.1';
     __d2rDiag('[main] 啟動 v' + VERSION + ' unsafeWindow=' + typeof unsafeWindow + ' GM=' + typeof GM + ' rs=' + document.readyState);
     if (PAGE.D2R_Traderie_CNTranslator) { __d2rDiag('[main] 已執行過，略過（重複載入）'); return; }
@@ -147,8 +148,8 @@ function __d2rShowError(e) {
         } catch (_) { return null; }
     }
 
-    // 網路優先（確保字典更新即時生效），全部來源失敗才退回上次成功的本機快取（離線／GitHub 異常時仍可用）
-    async function loadBundle() {
+    // 從網路取得最新字典（依 CDN_BASES 順序嘗試），成功時順便更新本機快取。全部來源失敗才丟出錯誤。
+    async function fetchBundleFromNetwork() {
         for (const base of CDN_BASES) {
             try {
                 // 不加時間戳：fetch 使用 cache:'no-cache'，瀏覽器以 ETag 重新驗證（沒變就回 304），省頻寬也減輕來源壓力
@@ -162,9 +163,29 @@ function __d2rShowError(e) {
                 return b;
             } catch (e) { console.warn('[D2R] 來源失敗，嘗試備用：', e.message); }
         }
+        throw new Error('所有來源均無法載入字典');
+    }
+
+    // 有快取時：最多等網路 BUNDLE_WAIT_MS 毫秒。正常網路下仍是「拿到最新字典」；
+    // 網路慢或來源異常時不再讓啟動卡住（最壞情況原本逾時加總可達約一分鐘），先用快取，
+    // 背景的下載會繼續跑完並更新快取，下次開頁面就生效。沒有快取（第一次安裝）時只能等網路。
+    const BUNDLE_WAIT_MS = 1500;
+    async function loadBundle() {
         const cached = readBundleCache();
-        if (cached) { console.warn('[D2R] 所有來源失敗，改用本機快取字典 hash=' + cached.hash); return cached; }
-        throw new Error('所有來源均無法載入字典，且沒有本機快取');
+        const network = fetchBundleFromNetwork();
+        if (!cached) {
+            try { return await network; }
+            catch (e) { throw new Error(e.message + '，且沒有本機快取'); }
+        }
+        let timer;
+        const fresh = await Promise.race([
+            network.catch(() => null),
+            new Promise(resolve => { timer = setTimeout(() => resolve(null), BUNDLE_WAIT_MS); }),
+        ]);
+        clearTimeout(timer);
+        if (fresh) return fresh;
+        console.warn('[D2R] 網路字典未在 ' + BUNDLE_WAIT_MS + 'ms 內就緒，先使用本機快取 hash=' + cached.hash + '（背景仍會更新，下次開頁面生效）');
+        return cached;
     }
 
     // 與字典下載並行等待 React hydration，縮短「看到英文閃現」的時間
