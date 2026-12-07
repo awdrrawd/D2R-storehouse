@@ -3,7 +3,7 @@
 // @name:zh-tw         D2R Traderie 中文翻譯 + 自動編輯 (支援中文搜尋)
 // @name:zh-cn         D2R Traderie 中文翻译 + 自动编辑 (支援中文搜尋)
 // @namespace          https://github.com/awdrrawd/D2R-storehouse
-// @version            2.6.1
+// @version            2.6.2
 // @description        Traderie 的 D2R 中文化，支援中文搜尋，並新增快捷編輯
 // @description:zh-tw  Traderie 的 D2R 中文化，支援中文搜尋，並新增快捷編輯
 // @description:zh-cn  Traderie 的 D2R 中文化，支援中文搜寻，并新增快捷编辑
@@ -67,7 +67,7 @@ function __d2rShowError(e) {
     const PAGE = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
     // 版本號不要手動改：唯一來源是 d2r-translation-data/Platform/tr_changelog.json 的 latest，
     // 由 scripts/build-bundle.mjs 同步到這裡與上方 @version（發版只需在 changelog 新增一筆）
-    const VERSION = '2.6.1';
+    const VERSION = '2.6.2';
     __d2rDiag('[main] 啟動 v' + VERSION + ' unsafeWindow=' + typeof unsafeWindow + ' GM=' + typeof GM + ' rs=' + document.readyState);
     if (PAGE.D2R_Traderie_CNTranslator) { __d2rDiag('[main] 已執行過，略過（重複載入）'); return; }
     PAGE.D2R_Traderie_CNTranslator = true;
@@ -561,7 +561,8 @@ function __d2rShowError(e) {
             q = toTWConverter(q);
         }
         // 先完整掃描再排序：舊版累積 100 筆就 break，字典後段的「完全相同」結果會被擠掉
-        const source = mode === 'affix' ? AFFIX_SEARCH_LIST : ITEM_SEARCH_LIST;
+        const source = mode === 'affix' ? AFFIX_SEARCH_LIST
+            : mode === 'both' ? AFFIX_SEARCH_LIST.concat(ITEM_SEARCH_LIST) : ITEM_SEARCH_LIST;
         const hits = [];
         for (const e of source) {
             const i = e.zh.indexOf(q);
@@ -582,6 +583,13 @@ function __d2rShowError(e) {
         if (el.placeholder) return el.placeholder;
         const descEl = el.getAttribute('aria-describedby') ? document.getElementById(el.getAttribute('aria-describedby')) : null;
         if (descEl) return descEl.textContent || '';
+        // react-select 輸入後會移除自己的 placeholder（aria-describedby 指向的元素也跟著消失）。
+        // 此時不能再往上層找 [class*="placeholder"]：祖先裡常有別的下拉選單，會讀到別人的 placeholder
+        // （例如「選擇...」），把屬性搜尋框誤判成道具搜尋。找不到就回空字串，由快取值決定。
+        if (el.closest('.Select__control, [class*="-control"]')) {
+            const own = el.closest('.Select__value-container')?.querySelector('[class*="placeholder"]');
+            return own ? (own.textContent || '') : '';
+        }
         let p = el.parentElement;
         for (let i = 0; i < 6 && p; i++, p = p.parentElement) {
             const ph = p.querySelector('[class*="placeholder"]');
@@ -599,6 +607,7 @@ function __d2rShowError(e) {
 
     function getSearchMode(el) {
         const ph = (el.dataset.d2rPhOrig || getFieldText(el) || '').toLowerCase();
+        if (!ph) return 'both';     // 判斷不出是哪種搜尋框：屬性與道具索引一起搜，避免屬性被默默當成道具
         if (ph.includes('option') || ph.includes('stats') || ph === 'more filters' ||
             ph === '更多篩選' || ph.includes('選項') || ph.includes('屬性')) return 'affix';
         return 'item';
@@ -631,7 +640,7 @@ function __d2rShowError(e) {
         }
         const header = document.createElement('div');
         header.className = 'd2r-zh-header';
-        header.innerHTML = `<span>🔍</span> ${mode === 'affix' ? '屬性' : '道具'}搜尋（共 ${results.length} 項）`;
+        header.innerHTML = `<span>🔍</span> ${mode === 'affix' ? '屬性' : mode === 'both' ? '屬性／道具' : '道具'}搜尋（共 ${results.length} 項）`;
         zhDropdown.appendChild(header);
         results.forEach(({ zh, en }) => {
             const item = document.createElement('div');
@@ -701,18 +710,26 @@ function __d2rShowError(e) {
         if (!CONFIG.enabled) return;
         const el = e.target;
         if (!isSearchField(el)) return;
+        // 必須在 isComposing 判斷之前快取：注音／拼音組字的第一個 input 事件一送出，react-select 就會把
+        // placeholder 拿掉，等到 compositionend 才快取就已經讀不到了。
+        cacheOriginalPlaceholder(el);
         if (e.isComposing) return;              // 組字中（注音／拼音）不搜尋，等 compositionend 再處理
         if (NAV_KEYS.includes(e.key)) return;
         if (/^[\d\s.\-]*$/.test(el.value)) { zhDropdown.style.display = 'none'; return; }
-        cacheOriginalPlaceholder(el);
         clearTimeout(zhSearchTimer);
         zhSearchTimer = setTimeout(() => {
             const val = el.value;
             if (!hasChinese(val)) { zhDropdown.style.display = 'none'; return; }
-            renderDropdown(searchZh(val, getSearchMode(el)), el, getSearchMode(el));
+            const mode = getSearchMode(el);
+            renderDropdown(searchZh(val, mode), el, mode);
         }, 150);
     }
 
+    // 聚焦時輸入框還是空的、placeholder 一定還在，是最可靠的快取時機
+    document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (CONFIG.enabled && isSearchField(el)) cacheOriginalPlaceholder(el);
+    }, true);
     document.addEventListener('input',          handleZhInput, true);
     document.addEventListener('compositionend', handleZhInput, true);
 
